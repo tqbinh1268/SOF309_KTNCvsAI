@@ -188,7 +188,26 @@ mvn test -Dgroups=ui -Dheadless=true
 
 ---
 
-### 4. Chạy toàn bộ dự án (26 Unit Tests + 24 Selenium UI Tests = 50 Tests)
+### 4. Chạy theo Test Suite (JUnit 5 `@Suite` & `@Tag`)
+
+Chạy **Smoke Test Suite** (chỉ các luồng trọng yếu gắn `@Tag("smoke")` ở tầng Service):
+```bash
+mvn test -Dtest=SmokeTestSuite
+```
+
+Chạy **All Tests Suite** (Full Regression tầng Service — `AuthServiceTest` + `ProductServiceTest`):
+```bash
+mvn test -Dtest=AllTestsSuite
+```
+
+Chạy tất cả test mang `@Tag("smoke")` trên toàn dự án (cả Backend + Selenium UI):
+```bash
+mvn test -Dgroups=smoke
+```
+
+---
+
+### 5. Chạy toàn bộ dự án (26 Unit Tests + 24 Selenium UI Tests = 50 Tests)
 
 Chạy toàn bộ (có mở Chrome cho phần UI):
 ```bash
