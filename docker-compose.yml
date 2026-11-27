@@ -1,0 +1,15 @@
+services:
+  mysql:
+    image: mysql:latest
+    container_name: poly-coffee-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: "${DB_PASSWORD:-123456}"
+      MYSQL_DATABASE: "${DB_NAME:-poly_coffee}"
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - poly_coffee_mysql_data:/var/lib/mysql
+    restart: unless-stopped
+
+volumes:
+  poly_coffee_mysql_data:

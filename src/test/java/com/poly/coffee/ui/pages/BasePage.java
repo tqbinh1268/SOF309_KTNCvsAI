@@ -45,6 +45,22 @@ public abstract class BasePage {
         if (text != null) {
             element.sendKeys(text);
         }
+        pauseIfDemoMode();
+    }
+
+    private void pauseIfDemoMode() {
+        boolean isHeadless = "true".equalsIgnoreCase(System.getProperty("headless"))
+                || "true".equalsIgnoreCase(System.getenv("CI"));
+        if (!isHeadless) {
+            long stepDelay = Long.parseLong(System.getProperty("stepDelayMs", "250"));
+            if (stepDelay > 0) {
+                try {
+                    Thread.sleep(stepDelay);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }
     }
 
     protected String getText(By locator) {
@@ -57,6 +73,24 @@ public abstract class BasePage {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /**
+     * Bấm nút submit form POST sang Servlet, chờ trang cũ được thay thế hoàn toàn
+     * rồi chờ hộp thông báo lỗi hoặc thành công hiển thị (chống StaleElement/race-condition).
+     */
+    protected void submitAndWaitForAlert(By submitButton, By errorLocator, By successLocator) {
+        WebElement button = wait.until(ExpectedConditions.elementToBeClickable(submitButton));
+        button.click();
+        wait.until(d -> {
+            try {
+                button.isEnabled();
+                return false;
+            } catch (Exception stale) {
+                return true;
+            }
+        });
+        wait.until(d -> isDisplayed(errorLocator) || isDisplayed(successLocator));
     }
 
     /**

@@ -39,8 +39,7 @@ public class AuthServiceTest {
     @DisplayName("TC01 - Đăng ký thành công với thông tin đầy đủ và hợp lệ")
     public void testRegister_Success() {
         User user = authService.register(
-                "Trần Quang Bình", "binhtq7", "Pass@123", "Pass@123", "0901234567"
-        );
+                "Trần Quang Bình", "binhtq7", "Pass@123", "Pass@123", "0901234567");
 
         assertNotNull(user, "User đăng ký thành công không được null");
         assertNotNull(user.getId(), "User phải được cấp ID tự tăng");
@@ -127,7 +126,7 @@ public class AuthServiceTest {
     })
     @DisplayName("DDT: Kiểm tra các trường hợp dữ liệu đăng ký không hợp lệ")
     public void testRegister_InvalidData_Parameterized(
-            String caseName, String fullname, String username, 
+            String caseName, String fullname, String username,
             String password, String confirmPassword, String phone) {
 
         assertThrows(IllegalArgumentException.class, () -> {

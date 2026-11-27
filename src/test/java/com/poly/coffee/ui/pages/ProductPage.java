@@ -35,7 +35,7 @@ public class ProductPage extends BasePage {
         type(priceInput, String.valueOf(price));
         type(quantityInput, String.valueOf(quantity));
         find(categorySelect).sendKeys(category);
-        click(addProductButton);
+        submitAndWaitForAlert(addProductButton, errorMessage, successMessage);
     }
 
     public int getProductCount() {

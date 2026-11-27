@@ -95,4 +95,38 @@ public class ProductServiceTest {
         List<Product> list = productService.getAllProducts();
         assertEquals(2, list.size());
     }
+
+    @Test
+    @DisplayName("CRUD07 - Tính thành tiền của một sản phẩm theo ID thành công")
+    public void testGetTotalPriceById_Success() {
+        Product p = productService.addProduct("Cà phê sữa đá", 29000, 3, "Cà phê");
+
+        assertEquals(87000, productService.getTotalPrice(p.getId()));
+    }
+
+    @Test
+    @DisplayName("CRUD08 - Tính thành tiền theo ID không tồn tại ném ngoại lệ")
+    public void testGetTotalPriceById_NotFound_ThrowsException() {
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> {
+            productService.getTotalPrice(999L);
+        });
+
+        assertEquals("Không tìm thấy sản phẩm với ID: 999", ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("CRUD09 - Tính tổng thành tiền của toàn bộ sản phẩm trong danh sách")
+    public void testGetTotalPrice_AllProducts() {
+        productService.addProduct("Cà phê đen", 20000, 10, "Cà phê");
+        productService.addProduct("Trà đào", 25000, 4, "Trà");
+        productService.addProduct("Bánh ngọt", 30000, 0, "Bánh");
+
+        assertEquals(300000, productService.getTotalPrice());
+    }
+
+    @Test
+    @DisplayName("CRUD10 - Tính tổng thành tiền khi danh sách rỗng trả về 0")
+    public void testGetTotalPrice_EmptyList() {
+        assertEquals(0, productService.getTotalPrice());
+    }
 }

@@ -61,4 +61,9 @@ public class Product {
     public void setCategory(String category) {
         this.category = category;
     }
+
+    // tinh thanh tien
+    public double getTotalPrice() {
+        return this.price * this.quantity;
+    }
 }

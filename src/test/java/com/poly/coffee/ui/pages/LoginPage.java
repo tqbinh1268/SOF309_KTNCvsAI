@@ -45,7 +45,7 @@ public class LoginPage extends BasePage {
     public void login(String username, String password) {
         enterUsername(username);
         enterPassword(password);
-        clickLogin();
+        submitAndWaitForAlert(loginButton, errorMessage, successMessage);
     }
 
     public String getErrorMessage() {
@@ -62,5 +62,12 @@ public class LoginPage extends BasePage {
 
     public boolean isSuccessMessageDisplayed() {
         return isDisplayed(successMessage);
+    }
+
+    /**
+     * Chờ trình duyệt chuyển hướng sang URL chứa chuỗi đích (ví dụ: products.html).
+     */
+    public boolean waitForRedirectTo(String urlFragment) {
+        return wait.until(org.openqa.selenium.support.ui.ExpectedConditions.urlContains(urlFragment));
     }
 }

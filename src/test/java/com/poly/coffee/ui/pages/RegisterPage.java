@@ -36,7 +36,7 @@ public class RegisterPage extends BasePage {
         type(passwordInput, password);
         type(confirmPasswordInput, confirmPassword);
         type(phoneInput, phone);
-        click(registerButton);
+        submitAndWaitForAlert(registerButton, errorMessage, successMessage);
     }
 
     public String getErrorMessage() {

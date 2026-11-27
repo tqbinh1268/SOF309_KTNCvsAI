@@ -94,9 +94,110 @@ src/
 
 ---
 
-## 💻 HƯỚNG DẪN CHẠY TEST
-Chạy toàn bộ 28 test cases (22 Unit Tests + 6 Selenium UI Tests) trên Terminal:
+## 💻 HƯỚNG DẪN CHẠY DỰ ÁN & CHẠY TEST
+
+### 0. Khởi động MySQL trước khi chạy
+Cấu hình kết nối nằm tại `src/main/resources/db.properties` (`localhost:3306`, `root / 123456`, database `poly_coffee` tự động được tạo ở lần kết nối đầu tiên).
+
+Nếu đã có container `mysql-m4`:
+```bash
+docker start mysql-m4
+```
+
+Nếu chưa có container MySQL (dựng mới bằng Docker Compose):
+```bash
+docker compose up -d
+```
+
+---
+
+### 1. Chạy dự án Web để test bằng tay (KHÔNG chạy test)
+Khởi động Embedded Tomcat (Servlet + JSP + MySQL):
+```bash
+mvn compile exec:java
+```
+*(Hoặc mở `src/main/java/com/poly/coffee/web/PolyCoffeeServer.java` và bấm **Run** trong IDE).*
+
+Sau khi server chạy, mở trình duyệt truy cập:
+- **Đăng nhập:** http://localhost:8080/login (`binhtq7` / `Pass@123` hoặc `admin` / `Admin@123`)
+- **Đăng ký:** http://localhost:8080/register
+- **Quản lý sản phẩm:** http://localhost:8080/products
+
+Nạp lại dữ liệu mẫu (nếu vừa chạy Unit Test bị xóa trắng bảng):
+```bash
+docker exec -i mysql-m4 mysql -uroot -p123456 poly_coffee < src/main/resources/sql/schema.sql
+```
+
+---
+
+### 2. Chạy Unit Test Backend (KHÔNG chạy FE / Selenium)
+
+Chạy toàn bộ **26 Unit Tests** (không mở Chrome):
+```bash
+mvn test -Dtest="*ServiceTest"
+```
+
+Chạy riêng Unit Test Đăng ký / Đăng nhập (16 tests):
+```bash
+mvn test -Dtest=AuthServiceTest
+```
+
+Chạy riêng Unit Test CRUD Sản phẩm (10 tests):
+```bash
+mvn test -Dtest=ProductServiceTest
+```
+
+---
+
+### 3. Chạy Kiểm thử Giao diện Selenium (FE / End-to-End)
+
+Chạy toàn bộ **24 Selenium UI Tests** (tự động mở cửa sổ Chrome để demo):
+```bash
+mvn test -Dgroups=ui
+```
+
+Chạy 4 test demo viết trực tiếp `driver.findElement().sendKeys().click()`:
+```bash
+mvn test -Dtest=AuthSeleniumDemoTest
+```
+
+Chạy 6 test Đăng nhập (POM):
+```bash
+mvn test -Dtest=LoginUiTest
+```
+
+Chạy 11 test Đăng ký & luồng E2E Đăng ký → Đăng nhập (POM):
+```bash
+mvn test -Dtest=RegisterUiTest
+```
+
+Chạy 3 test Quản lý Sản phẩm (POM):
+```bash
+mvn test -Dtest=ProductUiTest
+```
+
+Chạy demo chậm hơn để trình chiếu trên lớp:
+```bash
+mvn test -Dtest=LoginUiTest -DstepDelayMs=500 -DdemoPauseMs=1500
+```
+
+Chạy toàn bộ Selenium ở chế độ ngầm không hiện Chrome (Headless):
+```bash
+mvn test -Dgroups=ui -Dheadless=true
+```
+
+---
+
+### 4. Chạy toàn bộ dự án (26 Unit Tests + 24 Selenium UI Tests = 50 Tests)
+
+Chạy toàn bộ (có mở Chrome cho phần UI):
 ```bash
 mvn test
 ```
-* **Kết quả:** `Tests run: 28, Failures: 0, Errors: 0, Skipped: 0` -> **BUILD SUCCESS (100% Passed)**!
+
+Chạy toàn bộ ở chế độ ngầm (Headless — nhanh, chuẩn CI/CD):
+```bash
+mvn test -Dheadless=true
+```
+
+* **Kết quả kỳ vọng:** `Tests run: 50, Failures: 0, Errors: 0, Skipped: 0` -> **BUILD SUCCESS (100% Passed)**!

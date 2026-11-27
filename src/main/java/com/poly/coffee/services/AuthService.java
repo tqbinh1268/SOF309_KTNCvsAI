@@ -1,22 +1,25 @@
 package com.poly.coffee.services;
 
+import com.poly.coffee.config.DatabaseConfig;
 import com.poly.coffee.models.User;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * =========================================================================
- * DỊCH VỤ XÁC THỰC NGƯỜI DÙNG (AuthService) - BẢN ĐƠN GIẢN CHUẨN ASSIGNMENT
- * Không dùng Interface, không dùng DAO, không dùng DTO rườm rà.
- * Dữ liệu lưu trực tiếp trong List<User> (RAM).
+ * DỊCH VỤ XÁC THỰC NGƯỜI DÙNG (AuthService) - KẾT NỐI MYSQL QUA JDBC
+ * Lưu trữ và truy vấn trực tiếp bảng users trong database poly_coffee.
  * 
  * Giảng viên: ThS. Trần Quang Bình (Thầy Mười Giáo - OMG)
  * =========================================================================
  */
 public class AuthService {
-
-    private final List<User> userList = new ArrayList<>();
-    private long idCounter = 1;
 
     /**
      * Đăng ký tài khoản mới.
@@ -53,18 +56,44 @@ public class AuthService {
             throw new IllegalArgumentException("Số điện thoại không hợp lệ! (Phải đủ 10 số và bắt đầu bằng số 0)");
         }
 
-        // 7. Kiểm tra trùng lặp tên đăng nhập
+        String cleanFullname = fullname.trim();
         String cleanUsername = username.trim().toLowerCase();
-        boolean isDuplicate = userList.stream()
-                .anyMatch(u -> u.getUsername().equalsIgnoreCase(cleanUsername));
-        if (isDuplicate) {
-            throw new IllegalArgumentException("Tên đăng nhập '" + username + "' đã tồn tại!");
-        }
+        String cleanPhone = phone.trim();
+        String defaultRole = "CUSTOMER";
 
-        // Tạo User và thêm vào danh sách
-        User newUser = new User(idCounter++, fullname.trim(), cleanUsername, password, phone.trim(), "CUSTOMER");
-        userList.add(newUser);
-        return newUser;
+        try (Connection conn = DatabaseConfig.getConnection()) {
+            // 7. Kiểm tra trùng lặp tên đăng nhập
+            String checkSql = "SELECT COUNT(*) FROM users WHERE LOWER(username) = ?";
+            try (PreparedStatement checkStmt = conn.prepareStatement(checkSql)) {
+                checkStmt.setString(1, cleanUsername);
+                try (ResultSet rs = checkStmt.executeQuery()) {
+                    if (rs.next() && rs.getInt(1) > 0) {
+                        throw new IllegalArgumentException("Tên đăng nhập '" + username + "' đã tồn tại!");
+                    }
+                }
+            }
+
+            // Tạo User và lưu vào bảng users
+            String insertSql = "INSERT INTO users (fullname, username, password, phone, role) VALUES (?, ?, ?, ?, ?)";
+            try (PreparedStatement insertStmt = conn.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
+                insertStmt.setString(1, cleanFullname);
+                insertStmt.setString(2, cleanUsername);
+                insertStmt.setString(3, password);
+                insertStmt.setString(4, cleanPhone);
+                insertStmt.setString(5, defaultRole);
+                insertStmt.executeUpdate();
+
+                long generatedId = 0;
+                try (ResultSet keys = insertStmt.getGeneratedKeys()) {
+                    if (keys.next()) {
+                        generatedId = keys.getLong(1);
+                    }
+                }
+                return new User(generatedId, cleanFullname, cleanUsername, password, cleanPhone, defaultRole);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Lỗi cơ sở dữ liệu khi đăng ký tài khoản: " + e.getMessage(), e);
+        }
     }
 
     /**
@@ -80,31 +109,78 @@ public class AuthService {
         }
 
         String cleanUsername = username.trim().toLowerCase();
-        return userList.stream()
-                .filter(u -> u.getUsername().equalsIgnoreCase(cleanUsername) && u.getPassword().equals(password))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Tài khoản hoặc mật khẩu không chính xác!"));
+        String sql = "SELECT id, fullname, username, password, phone, role FROM users WHERE LOWER(username) = ?";
+
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, cleanUsername);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    String dbPassword = rs.getString("password");
+                    if (password.equals(dbPassword)) {
+                        return mapRow(rs);
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Lỗi cơ sở dữ liệu khi đăng nhập: " + e.getMessage(), e);
+        }
+
+        throw new IllegalArgumentException("Tài khoản hoặc mật khẩu không chính xác!");
     }
 
     /**
      * Xóa sạch dữ liệu (dùng cho setUp() trong Unit Test).
      */
     public void clear() {
-        userList.clear();
-        idCounter = 1;
+        try (Connection conn = DatabaseConfig.getConnection();
+             Statement stmt = conn.createStatement()) {
+            stmt.executeUpdate("TRUNCATE TABLE users");
+        } catch (SQLException e) {
+            throw new RuntimeException("Lỗi cơ sở dữ liệu khi xóa bảng users: " + e.getMessage(), e);
+        }
     }
 
     /**
      * Đếm tổng số lượng user hiện có.
      */
     public int count() {
-        return userList.size();
+        String sql = "SELECT COUNT(*) FROM users";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+            return rs.next() ? rs.getInt(1) : 0;
+        } catch (SQLException e) {
+            throw new RuntimeException("Lỗi cơ sở dữ liệu khi đếm users: " + e.getMessage(), e);
+        }
     }
 
     /**
      * Lấy toàn bộ danh sách user.
      */
     public List<User> getAllUsers() {
-        return new ArrayList<>(userList);
+        String sql = "SELECT id, fullname, username, password, phone, role FROM users ORDER BY id";
+        List<User> list = new ArrayList<>();
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+            while (rs.next()) {
+                list.add(mapRow(rs));
+            }
+            return list;
+        } catch (SQLException e) {
+            throw new RuntimeException("Lỗi cơ sở dữ liệu khi lấy danh sách users: " + e.getMessage(), e);
+        }
+    }
+
+    private User mapRow(ResultSet rs) throws SQLException {
+        return new User(
+                rs.getLong("id"),
+                rs.getString("fullname"),
+                rs.getString("username"),
+                rs.getString("password"),
+                rs.getString("phone"),
+                rs.getString("role")
+        );
     }
 }
